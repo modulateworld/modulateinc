@@ -1,0 +1,72 @@
+function importImagesFromFolder() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  
+  // Replace 'YOUR_FOLDER_ID' with your actual Google Drive folder ID
+  const folderId = 'YOUR_FOLDER_ID';
+  const folder = DriveApp.getFolderById(folderId);
+  const files = folder.getFiles();
+  
+  // Clear existing content and add headers
+  sheet.clear();
+  sheet.appendRow(['Image', 'Filename', 'Link']);
+  
+  // Set header row formatting
+  sheet.setRowHeight(1, 30);
+  
+  let row = 2;
+  let skipped = [];
+  
+  // Loop through all images in the folder
+  while (files.hasNext()) {
+    const file = files.next();
+    const mimeType = file.getMimeType();
+    
+    // Check if file is an image
+    if (mimeType.indexOf('image') !== -1) {
+      const filename = file.getName();
+      
+      try {
+        // Make file accessible (set sharing to "Anyone with the link")
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        
+        // Get the direct image URL and file URL
+        const fileId = file.getId();
+        const imageUrl = `https://drive.google.com/uc?export=view&id=${fileId}`;
+        const fileUrl = file.getUrl();
+        
+        // Insert IMAGE formula with mode 3 (maintains aspect ratio, no stretching)
+        sheet.getRange(row, 1).setFormula(`=IMAGE("${imageUrl}", 3)`);
+        
+        // Add filename in column B
+        sheet.getRange(row, 2).setValue(filename);
+        
+        // Add clickable link in column C
+        sheet.getRange(row, 3).setFormula(`=HYPERLINK("${fileUrl}", "View Image")`);
+        
+        // Smaller row height (60% of 150 = 90)
+        sheet.setRowHeight(row, 90);
+        
+        row++;
+        
+      } catch (e) {
+        skipped.push(filename + ' (' + e.message + ')');
+        sheet.getRange(row, 1).setValue('Error loading image');
+        sheet.getRange(row, 2).setValue(filename);
+        row++;
+      }
+    }
+  }
+  
+  // Smaller column widths (60% of 200 = 120)
+  sheet.setColumnWidth(1, 120);  // Image column - 60% smaller
+  sheet.setColumnWidth(2, 250);  // Filename column
+  sheet.setColumnWidth(3, 100);  // Link column
+  
+  // Show completion message
+  if (skipped.length > 0) {
+    SpreadsheetApp.getUi().alert('Import complete! ' + skipped.length + ' file(s) had errors. Check them manually.');
+  } else {
+    SpreadsheetApp.getUi().alert('Import complete! All images imported successfully.');
+  }
+}
+
